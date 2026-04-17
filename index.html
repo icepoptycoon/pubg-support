@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PUBG Support Pro</title>
+
+<style>
+body{margin:0;background:#000;color:#fff;font-family:Arial}
+.container{display:none;padding:20px}
+.active{display:block}
+button{background:gold;border:none;padding:10px;margin:5px;border-radius:6px}
+input,textarea{width:100%;padding:10px;margin-top:10px;background:#111;border:1px solid gold;color:white}
+.chat-box{height:220px;overflow:auto;background:#111;padding:10px;border:1px solid gold}
+.nav{position:fixed;bottom:0;width:100%;display:flex;justify-content:space-around;background:black;padding:10px}
+
+#loading{position:fixed;width:100%;height:100%;background:black;display:flex;flex-direction:column;justify-content:center;align-items:center;color:gold}
+.bar{width:200px;height:5px;background:#222}
+.bar div{height:100%;width:0%;background:gold}
+
+.toast{position:fixed;top:10px;right:10px;background:gold;color:black;padding:10px;border-radius:6px;display:none}
+</style>
+</head>
+
+<body>
+
+<div id="toast"></div>
+
+<!-- LOADING -->
+<div id="loading">
+<h2>PUBG SUPPORT PRO</h2>
+<div class="bar"><div id="bar"></div></div>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="container active">
+<h2>Login</h2>
+<input id="username" placeholder="Username">
+<input id="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- HOME -->
+<div id="home" class="container">
+<h2>Welcome <span id="userDisplay"></span></h2>
+<button onclick="show('chat')">Chat</button>
+<button onclick="show('players')">Players</button>
+<button onclick="show('appeal')">Appeal</button>
+<button onclick="show('upgrade')">Upgrade</button>
+<button onclick="openAdmin()">Admin</button>
+</div>
+
+<!-- CHAT -->
+<div id="chat" class="container">
+<button onclick="show('home')">⬅ Back</button>
+<div class="chat-box" id="chatBox"></div>
+<div id="typing"></div>
+<input id="msg" oninput="typingNow()">
+<button onclick="sendMsg()">Send</button>
+</div>
+
+<!-- DM -->
+<div id="dm" class="container">
+<button onclick="show('players')">⬅ Back</button>
+<h3 id="dmTitle"></h3>
+<div class="chat-box" id="dmBox"></div>
+<input id="dmMsg">
+<button onclick="sendDM()">Send</button>
+</div>
+
+<!-- PLAYERS -->
+<div id="players" class="container">
+<button onclick="show('home')">⬅ Back</button>
+<h2>Players</h2>
+<div id="playersList"></div>
+</div>
+
+<!-- APPEAL -->
+<div id="appeal" class="container">
+<button onclick="show('home')">⬅ Back</button>
+<input id="ap_user" placeholder="PUBG Username">
+<input id="ap_id" placeholder="PUBG ID">
+<input id="ap_email" placeholder="Email">
+<textarea id="ap_msg"></textarea>
+<button onclick="sendAppeal()">Submit</button>
+</div>
+
+<!-- UPGRADE -->
+<div id="upgrade" class="container">
+<button onclick="show('home')">⬅ Back</button>
+<input id="up_user" placeholder="PUBG Username">
+<input id="up_id" placeholder="PUBG ID">
+<input id="up_email" placeholder="Email">
+<textarea id="up_reason"></textarea>
+<button onclick="sendUpgrade()">Submit</button>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="container">
+<button onclick="show('home')">⬅ Back</button>
+<h2>Admin Panel</h2>
+<div id="appealsList"></div>
+<div id="upgradeList"></div>
+</div>
+
+<div class="nav">
+<button onclick="show('home')">Home</button>
+<button onclick="show('chat')">Chat</button>
+<button onclick="openAdmin()">Admin</button>
+</div>
+
+<script>
+
+let currentUser="";
+let currentDM="";
+
+/* LOADING EXACT 10 SEC */
+let start=Date.now();
+let loader=setInterval(()=>{
+let p=((Date.now()-start)/10000)*100;
+document.getElementById("bar").style.width=p+"%";
+if(p>=100){
+clearInterval(loader);
+document.getElementById("loading").style.display="none";
+}
+},50);
+
+/* TOAST + SOUND */
+function notify(msg){
+let t=document.getElementById("toast");
+t.innerText=msg;
+t.style.display="block";
+new Audio("https://www.myinstants.com/media/sounds/notification-sound.mp3").play();
+setTimeout(()=>t.style.display="none",2000);
+}
+
+/* LOGIN */
+function login(){
+let u=username.value;
+let p=password.value;
+if(!u||!p)return;
+
+let users=JSON.parse(localStorage.getItem("users"))||{};
+if(users[u] && users[u]!=p){alert("Wrong password");return;}
+
+users[u]=p;
+localStorage.setItem("users",JSON.stringify(users));
+
+currentUser=u;
+userDisplay.innerText=u;
+
+show("home");
+}
+
+/* NAV */
+function show(x){
+if(!currentUser){alert("Login first");return;}
+document.querySelectorAll(".container").forEach(c=>c.classList.remove("active"));
+document.getElementById(x).classList.add("active");
+
+if(x=="chat") loadChat();
+if(x=="players") loadPlayers();
+}
+
+/* CHAT */
+function sendMsg(){
+let m=msg.value;
+if(!m)return;
+
+let chat=JSON.parse(localStorage.getItem("chat"))||[];
+chat.push({u:currentUser,m});
+localStorage.setItem("chat",JSON.stringify(chat));
+
+msg.value="";
+loadChat();
+notify("New message");
+}
+
+function loadChat(){
+let chat=JSON.parse(localStorage.getItem("chat"))||[];
+chatBox.innerHTML="";
+chat.forEach(x=>{
+chatBox.innerHTML+=`<p><b>${x.u}</b>: ${x.m}</p>`;
+});
+}
+
+/* TYPING */
+function typingNow(){
+typing.innerText=currentUser+" is typing...";
+setTimeout(()=>typing.innerText="",1000);
+}
+
+/* PLAYERS */
+function loadPlayers(){
+let users=JSON.parse(localStorage.getItem("users"))||{};
+playersList.innerHTML="";
+for(let u in users){
+if(u!=currentUser){
+playersList.innerHTML+=`<div>${u} <button onclick="openDM('${u}')">DM</button></div>`;
+}
+}
+}
+
+/* DM */
+function openDM(u){
+currentDM=u;
+show("dm");
+dmTitle.innerText="Chat with "+u;
+loadDM();
+}
+
+function sendDM(){
+let m=dmMsg.value;
+if(!m)return;
+
+let key=[currentUser,currentDM].sort().join("_");
+let dm=JSON.parse(localStorage.getItem("dm"))||{};
+if(!dm[key]) dm[key]=[];
+
+dm[key].push({u:currentUser,m});
+localStorage.setItem("dm",JSON.stringify(dm));
+
+dmMsg.value="";
+loadDM();
+notify("New DM");
+}
+
+function loadDM(){
+let key=[currentUser,currentDM].sort().join("_");
+let dm=JSON.parse(localStorage.getItem("dm"))||{};
+dmBox.innerHTML="";
+(dm[key]||[]).forEach(x=>{
+dmBox.innerHTML+=`<p><b>${x.u}</b>: ${x.m}</p>`;
+});
+}
+
+/* APPEAL */
+function sendAppeal(){
+let data=JSON.parse(localStorage.getItem("appeals"))||[];
+data.push({u:ap_user.value,id:ap_id.value,email:ap_email.value,msg:ap_msg.value,status:"Pending"});
+localStorage.setItem("appeals",JSON.stringify(data));
+notify("Appeal sent");
+}
+
+/* UPGRADE */
+function sendUpgrade(){
+let data=JSON.parse(localStorage.getItem("upgrades"))||[];
+data.push({u:up_user.value,id:up_id.value,email:up_email.value,reason:up_reason.value,status:"Pending"});
+localStorage.setItem("upgrades",JSON.stringify(data));
+notify("Upgrade sent");
+}
+
+/* ADMIN */
+function openAdmin(){
+let p=prompt("Admin password:");
+if(p!="admin123")return alert("Wrong");
+show("admin");
+loadAdmin();
+}
+
+function loadAdmin(){
+let a=JSON.parse(localStorage.getItem("appeals"))||[];
+let u=JSON.parse(localStorage.getItem("upgrades"))||[];
+
+appealsList.innerHTML="";
+upgradeList.innerHTML="";
+
+a.forEach((x,i)=>{
+appealsList.innerHTML+=`
+<div>
+${x.u} ${x.id} ${x.email} ${x.msg} (${x.status})
+<button onclick="updateAppeal(${i},'Approved')">✔</button>
+<button onclick="updateAppeal(${i},'Rejected')">✖</button>
+<button onclick="delAppeal(${i})">X</button>
+</div>`;
+});
+
+u.forEach((x,i)=>{
+upgradeList.innerHTML+=`
+<div>
+${x.u} ${x.id} ${x.email} ${x.reason} (${x.status})
+<button onclick="updateUpgrade(${i},'Approved')">✔</button>
+<button onclick="updateUpgrade(${i},'Rejected')">✖</button>
+<button onclick="delUpgrade(${i})">X</button>
+</div>`;
+});
+}
+
+function updateAppeal(i,s){
+let d=JSON.parse(localStorage.getItem("appeals"));
+d[i].status=s;
+localStorage.setItem("appeals",JSON.stringify(d));
+notify("Appeal "+s);
+loadAdmin();
+}
+
+function updateUpgrade(i,s){
+let d=JSON.parse(localStorage.getItem("upgrades"));
+d[i].status=s;
+localStorage.setItem("upgrades",JSON.stringify(d));
+notify("Upgrade "+s);
+loadAdmin();
+}
+
+function delAppeal(i){
+let d=JSON.parse(localStorage.getItem("appeals"));
+d.splice(i,1);
+localStorage.setItem("appeals",JSON.stringify(d));
+loadAdmin();
+}
+
+function delUpgrade(i){
+let d=JSON.parse(localStorage.getItem("upgrades"));
+d.splice(i,1);
+localStorage.setItem("upgrades",JSON.stringify(d));
+loadAdmin();
+}
+
+</script>
+
+</body>
+  </html>
